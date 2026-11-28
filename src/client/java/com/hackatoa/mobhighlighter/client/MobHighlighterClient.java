@@ -72,6 +72,12 @@ public class MobHighlighterClient implements ClientModInitializer {
     private EntityType<?> cachedNameType = null;
     private String cachedName = "";
 
+    // Cached HUD text string and width to avoid recreating strings and measuring text
+    // on every frame. Regenerated only when cachedNearbyCount or selected entity changes.
+    private String cachedHudText = "";
+    private int cachedHudTextWidth = 0;
+    private int cachedHudCount = -1;
+
     private void onTick(Minecraft client) {
         if (client.player == null) return;
 
@@ -144,18 +150,23 @@ public class MobHighlighterClient implements ClientModInitializer {
         if (selected != cachedNameType) {
             cachedNameType = selected;
             cachedName = Component.translatable(selected.getDescriptionId()).getString();
+            cachedHudCount = -1;
         }
-        String countText = cachedNearbyCount > 0
-                ? String.valueOf(cachedNearbyCount)
-                : "0 nearby";
-        String text = cachedName + ": " + countText + "  (within " + MobHighlightManager.RANGE + "m)";
-        int textWidth = mc.font.width(text);
-        int x = (graphics.guiWidth() - textWidth) / 2;
-        int y = graphics.guiHeight() - 55;
 
+        if (cachedNearbyCount != cachedHudCount) {
+            cachedHudCount = cachedNearbyCount;
+            String countText = cachedNearbyCount > 0
+                    ? String.valueOf(cachedNearbyCount)
+                    : "0";
+            cachedHudText = cachedName + ": " + countText + "  (within " + MobHighlightManager.RANGE + "m)";
+            cachedHudTextWidth = mc.font.width(cachedHudText);
+        }
+
+        int x = (graphics.guiWidth() - cachedHudTextWidth) / 2;
+        int y = graphics.guiHeight() - 55;
         int color = cachedNearbyCount > 0 ? CommonColors.WHITE : CommonColors.LIGHT_GRAY;
 
-        graphics.fill(x - 4, y - 3, x + textWidth + 4, y + 11, 0x88000000);
-        graphics.text(mc.font, text, x, y, color);
+        graphics.fill(x - 4, y - 3, x + cachedHudTextWidth + 4, y + 11, 0x88000000);
+        graphics.text(mc.font, cachedHudText, x, y, color);
     }
 }
