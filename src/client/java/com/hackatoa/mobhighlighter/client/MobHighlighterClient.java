@@ -47,6 +47,19 @@ public class MobHighlighterClient implements ClientModInitializer {
             )
     );
 
+    // Opt-in: unbound by default. Reports distance + compass direction to the nearest
+    // tracked mob in chat, for when the glow is off-screen or behind you.
+    public static final KeyMapping LOCATE_KEY = KeyMappingHelper.registerKeyMapping(
+            new KeyMapping(
+                    "key.mob_highlighter.locate",
+                    InputConstants.Type.KEYBOARD,
+                    InputConstants.UNKNOWN.getValue(),
+                    CATEGORY
+            )
+    );
+
+    private static final String[] COMPASS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+
     private boolean hudVisible = true;
 
     @Override
@@ -119,7 +132,56 @@ public class MobHighlighterClient implements ClientModInitializer {
                     : "msg.mob_highlighter.hud_hidden"));
         }
 
+        while (LOCATE_KEY.consumeClick()) {
+            locateNearest(client);
+        }
+
         updateNearbyCount(client);
+    }
+
+    private void locateNearest(Minecraft client) {
+        EntityType<?> selected = MobHighlightManager.INSTANCE.getSelectedType();
+        if (selected == null || client.level == null || client.player == null) {
+            if (client.player != null) {
+                client.player.sendSystemMessage(Component.translatable("msg.mob_highlighter.no_target"));
+            }
+            return;
+        }
+
+        Entity nearest = null;
+        double nearestSq = (double) MobHighlightManager.RANGE * MobHighlightManager.RANGE;
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (entity.isAlive() && entity.getType() == selected) {
+                double d = entity.distanceToSqr(client.player);
+                if (d <= nearestSq) {
+                    nearestSq = d;
+                    nearest = entity;
+                }
+            }
+        }
+
+        Component name = Component.translatable(selected.getDescriptionId());
+        if (nearest == null) {
+            client.player.sendSystemMessage(Component.translatable(
+                    "msg.mob_highlighter.locate_none", name, MobHighlightManager.RANGE));
+            return;
+        }
+
+        double dx = nearest.getX() - client.player.getX();
+        double dz = nearest.getZ() - client.player.getZ();
+        client.player.sendSystemMessage(Component.translatable(
+                "msg.mob_highlighter.locate",
+                name,
+                (int) Math.round(Math.sqrt(nearestSq)),
+                compassDirection(dx, dz),
+                nearest.getBlockX(), nearest.getBlockY(), nearest.getBlockZ()));
+    }
+
+    // Minecraft axes: +X is east, -Z is north. Returns an 8-point bearing.
+    static String compassDirection(double dx, double dz) {
+        double deg = Math.toDegrees(Math.atan2(dx, -dz));
+        int idx = (int) Math.round(((deg % 360) + 360) % 360 / 45.0) % 8;
+        return COMPASS[idx];
     }
 
     private void updateNearbyCount(Minecraft client) {

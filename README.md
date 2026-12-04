@@ -13,6 +13,7 @@ Select a mob type and Mob Highlighter draws a glow box around every nearby mob o
 - See-through-walls glow-box highlight
 - Choose which mob type to highlight
 - Optional "Toggle Tracker HUD" keybind (unbound by default — set it in Controls) to hide the count overlay while keeping the glow
+- Optional "Locate Nearest Tracked Mob" keybind (unbound by default) — prints distance, compass direction and coordinates of the closest tracked mob in chat
 - Client-side only
 
 ## Tech Stack
